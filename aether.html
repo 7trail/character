@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Aether — Behold the Cosmos</title>
+<style>
+* { margin: 0; padding:0; box-sizing: border-box; }
+
+html { scroll-behavior: smooth; }
+body {
+  background: #000;
+  color: #fff;
+  font-family: 'Helvetica Neue', Arial, sans-serif;
+  overflow-x: hidden;
+}
+canvas#bg {
+  position: fixed;
+  top:0; left: 0;
+  width:100vw; height: 100vh;
+  z-index: 0;
+}
+.content {
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.section {
+  min-height: 100vh; display: flex; flex-direction: column;
+  justify-content: center;  align-items: center; padding: 4rem 2rem; text-align: center;
+}
+.section h1 {
+  font-size: clamp(3rem,8vw, 7rem);
+  font-weight: 100;  letter-spacing: 0.3em;
+  text-transform: uppercase;  margin-bottom: 1.5rem;
+  text-shadow: 0 0 60px rgba(0,0,0,0.8), 0 0 120px rgba(0,0,0,0.5);
+}
+
+.section h2 {
+  font-size: clamp(1.5rem, 4vw, 3rem);
+  font-weight: 200; letter-spacing:0.15em; margin-bottom:1rem; text-shadow:0 0 40px rgba(0,0,0,0.8);
+}
+
+.section p {
+  max-width: 600px; font-size: clamp(0.9rem, 1.5vw, 1.2rem); line-height:1.8;
+  font-weight: 300;  opacity: 0.85; text-shadow:0 0 20px rgba(0,0,0,0.9);
+}
+
+.section .divider {  width: 60px; height: 1px;  background: rgba(255,255,255,0.4); margin: 2rem auto; }
+
+.hero h1 { letter-spacing: 0.5em; }
+.scroll-hint {
+  position: fixed; bottom: 2rem; left: 50%;  transform: translateX(-50%); z-index:2;
+  font-size: 0.75rem; letter-spacing:0.3em; text-transform: uppercase;
+  opacity:0.6; animation: pulse 2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%,100%{opacity:0.3;transform:translateX(-50%) translateY(0)}
+  50%{opacity:0.7;transform:translateX(-50%) translateY(-8px)}
+}
+
+.fade-in {
+  opacity:0; transform:translateY(30px);
+  transition: opacity 1s ease, transform 1s ease;
+}
+
+.fade-in.visible { opacity:1; transform:translateY(0); }
+
+.lore-section {
+  min-height: 100vh; display: flex; flex-direction: column;
+  justify-content: center; align-items: center; padding: 4rem 2rem; text-align: center;
+}
+
+.lore-card {
+  background: rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  padding: 3rem 2.5rem;
+  max-width: 700px;
+  width: 90%;
+}
+
+.lore-card h2 {
+  font-size: clamp(1.5rem, 4vw, 3rem);
+  font-weight: 200; letter-spacing: 0.15em; margin-bottom: 1rem;
+}
+
+.lore-card p {
+  max-width: none; font-size: clamp(0.9rem, 1.5vw, 1.1rem); line-height: 1.9;
+  font-weight: 300; opacity: 0.85; text-shadow: none;
+}
+
+.lore-card p em { font-style: italic; }
+
+.lore-card .divider {
+  width: 60px; height: 1px; background: rgba(255,255,255,0.4); margin: 1.5rem auto;
+}
+
+.lore-card .verse {
+  line-height: 2.2; letter-spacing: 0.05em;
+}
+
+.lore-card .verse-line {
+  display: block;
+}
+
+.gestating-word {
+  color: rgba(128,0,128,1);
+  cursor: pointer;
+  display: inline-block;
+  padding: 2px 4px;
+}
+
+.gestating-word:hover {
+  background-color: rgba(200,153,255,0.3);
+  color: rgba(230,204,255,1);
+}
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<div class="content">
+
+  <!-- Hero: Behold the Cosmos -->
+  <div class="section hero">
+    <h1 class="fade-in">Behold the Cosmos</h1>
+    <div class="divider fade-in"></div>
+    <p class="fade-in" style="font-size:clamp(1.2rem,3vw,2rem); font-weight:200; letter-spacing:0.4em;">Aether</p>
+  </div>
+
+  <!-- Deep Space -->
+  <div class="section">
+    <h2 class="fade-in">Deep Space</h2>
+    <div class="divider fade-in"></div>
+    <p class="fade-in">I take a look at my family, but I can't bring myself to smile</p>
+    <p class="fade-in">It's coming, isn't it?</p>
+    <p class="fade-in">Standing outside our home, waiting for our certain end,</p>
+    <p class="fade-in">I felt my body gently pulled into the sky</p>
+  </div>
+
+  <!-- Event Horizon -->
+  <div class="section">
+    <h2 class="fade-in">Event Horizon</h2>
+    <div class="divider fade-in"></div>
+    <p class="fade-in">The world starts to feel a little brighter</p>
+    <p class="fade-in">Looking up at the stars</p>
+    <p class="fade-in">As my body begins to rip and tear</p>
+    <p class="fade-in">And no scream can be heard from my mouth</p>
+  </div>
+
+  <!-- Accretion Disk -->
+  <div class="section">
+    <h2 class="fade-in">Accretion Disk</h2>
+    <div class="divider fade-in"></div>
+    <p class="fade-in">I am pulled apart, broken into two</p>
+    <p class="fade-in">I wave goodbye to my daughter</p>
+    <p class="fade-in">but I cannot bear to look her in the eyes</p>
+  </div>
+
+  <!-- Singularity (blue theme) -->
+  <div class="section">
+    <h2 class="fade-in" style="color:rgba(150,200,255,0.9);">Singularity</h2>
+    <div class="divider fade-in" style="background:rgba(150,200,255,0.4);"></div>
+    <p class="fade-in" style="color:rgba(180,215,255,0.9);">Consign us all to death, will you...?</p>
+  </div>
+
+  <!-- ??? (inverted: white background, dark text) -->
+  <div class="section" id="invertedSection">
+    <h2 class="fade-in" style="color:#000; text-shadow:0 0 40px rgba(0,0,0,0.3);">???</h2>
+    <div class="divider fade-in" style="background:rgba(0,0,0,0.4);"></div>
+    <p class="fade-in" style="color:rgba(0,0,0,0.85);">Another life</p>
+    <p class="fade-in" style="color:rgba(0,0,0,0.8);">Something inside me feels different</p>
+    <p class="fade-in" style="color:rgba(0,0,0,0.8);">Something outside me looks different</p>
+    <p class="fade-in" style="color:rgba(0,0,0,0.75);">Hours pass before I realize what's happened to me</p>
+    <p class="fade-in" style="color:rgba(0,0,0,0.75);">In days, my voice returns</p>
+    <p class="fade-in" style="color:rgba(0,0,0,0.75);">In months, I recover my strength</p>
+    <p class="fade-in" style="color:rgba(0,0,0,0.75); margin-top:1rem;">And in years, the world starts to feel a little brighter.</p>
+  </div>
+
+  <!-- Lore Section -->
+  <div class="section lore-section">
+    <div class="lore-card fade-in">
+      <h2 style="color:#000; text-shadow:0 0 40px rgba(0,0,0,0.3);">???</h2>
+      <div class="divider fade-in" style="background:rgba(0,0,0,0.4);"></div>
+      <p class="fade-in" style="color:rgba(0,0,0,0.85);">Aether originated from another world, but due to a horrific incident, has been transported to <em>this</em> universe.</p>
+      <br />
+      <p class="fade-in" style="color:rgba(0,0,0,0.8);">Technology was a solved equation. All labor was flawlessly performed by omnipotent machinery. The remaining work was primarily thought work, such as the arts or the observational portions of studying, but nothing of any particular manual strenuousness had to be done anymore.</p>
+      <br />
+      <p class="fade-in" style="color:rgba(0,0,0,0.8);">The worst things could get were during an outage. Automatons don't require much, but if there were a surge of antimagic energy, they could be disabled, creating panic. Thankfully, that panic rarely bled over into real trouble, as resources were plenty available even without servants to deliver them.</p>
+      <br />
+      <p class="fade-in" style="color:rgba(0,0,0,0.8);">Some people weren't meant for paradise. One individual, one whom Aether knew personally, decided to end civilization out of a sick jealousy. Everything was either destroyed or pulled through the wormhole. The planet did not survive.</p>
+      <br />
+      <p class="fade-in" style="color:rgba(0,0,0,0.75);">Nobody could know what happens when you travel through a wormhole, right? The times it's tried, nobody could keep in touch once the "team" went through— it's as if they died.</p>
+      <br />
+      <p class="fade-in" style="color:rgba(0,0,0,0.75);">Dark matter was pulled through its body.</p>
+      <br />
+      <div class="verse fade-in" style="color:rgba(0,0,0,0.85);">
+        <span class="verse-line">Ripping</span>
+        <span class="verse-line">‎ ‎ ‎ ‎ apart</span>
+        <span class="verse-line">‎ ‎ ‎ ‎ ‎ ‎ ‎ ‎ every</span>
+        <span class="verse-line">‎ ‎ ‎ ‎ ‎ ‎ ‎ ‎ ‎ ‎ ‎ ‎ piece</span>
+      </div>
+      <p class="fade-in" style="color:rgba(0,0,0,0.8);">And stitching most of it together again.</p>
+      <br />
+      <p class="fade-in" style="color:rgba(0,0,0,0.75);">...But where did Aether's head go?</p>
+      <br />
+      <p class="fade-in" style="color:rgba(0,0,0,0.85);">Not all the dark matter leaves, you know. It hurts, feeling it inside your bones. Sometimes when the pain stops, it harmonizes with your system, and things happen that could never have happened before.</p>
+      <br />
+      <p class="fade-in" style="color:rgba(0,0,0,0.75);">Seeing your family, I guess, isn't on that list of things.</p>
+      <br />
+      <p class="fade-in" style="color:rgba(0,0,0,0.75);">It's been, probably eight years since everything happened. They've moved on, mostly. Sometimes they still think about their daughter.</p>
+      <br />
+      <p class="fade-in" style="color:rgba(0,0,0,0.75);">Settling into a new home was less than ideal, given there weren't a lot of great locations. Aether found a nice spot, and using the last bits of old-world technology, created a small spherical house to live in.</p>
+      <br />
+      <p class="fade-in" style="color:rgba(0,0,0,0.75);">Things started acting weird in Aether's hands. They would sometimes float or be pushed away from them. Until they learned to control it, closing doors in particular was really tough.</p>
+      <br />
+      <p class="fade-in" style="color:rgba(0,0,0,0.75);">Though, that last part is true in multiple ways.</p>
+      <br />
+      <p class="fade-in" style="color:rgba(0,0,0,0.75);">Over time, they refined their abilities enough to manipulate the terrain around them. This enabled them to build a series of tunnels under their house, expanding the usable living space.</p>
+      <br />
+      <p class="fade-in" style="color:rgba(0,0,0,0.75);">Continuing their research from the old world, there hasn't been any major breakthroughs on time dilation, but something is <span class="gestating-word">gestating</span> right now that may change that. In three month's time, it will come to fruition, and Aether believes that this time, the experiment will work.</p>
+      <br />
+      <p class="fade-in" style="color:rgba(0,0,0,0.75);">They have a friendly relationship with the locals. Especially this last year or two, having gained the skills to assist them in their work, there's a good relationship forming between both parties.</p>
+      <br />
+      <p class="fade-in" style="color:rgba(0,0,0,0.75);">Aether still likes to look up at the sky.</p>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const canvas = document.getElementById('bg');
+const gl = canvas.getContext('webgl', { antialias: true, alpha: false });
+
+if (!gl) {
+  document.body.innerHTML = '<p style="color:white;text-align:center;margin-top:40vh;font-family:sans-serif;">WebGL not supported.</p>';
+}
+
+function resize() { const dpr = Math.min(window.devicePixelRatio, 2);
+  canvas.width = window.innerWidth * dpr; canvas.height = window.innerHeight * dpr; gl.viewport(0, 0, canvas.width, canvas.height);
+}
+window.addEventListener('resize', resize);
+resize();
+
+const vertSrc = `
+attribute vec2 a_position;
+void main() {  gl_Position = vec4(a_position, 0.0,1.0);
+}`;
+
+const fragSrc = `precision highp float;
+uniform float u_time;
+uniform vec2  u_resolution;
+uniform float u_colorShift;    // 0 = orange, 1 = blue
+uniform float u_hover; // 0 normal, 1 hover purple tint
+uniform float u_inverted;      // 0 = normal, 1 = inverted
+
+/* ---- constants ---- */
+const float BH_RADIUS = 1.0;
+const float PHOTON_SPHERE = 3.75;
+const float DISK_INNER      = 2.8;
+const float DISK_OUTER = 7.0;
+
+/* ── hash / noise ─────────────────────────── */
+float hash1(vec3 p) {
+  vec3 q = fract(p * 0.3183099 + vec3(.1,.2,.3)); q *= 17.0;
+  return fract(q.x * q.y * q.z * (q.x + q.y + q.z));
+}
+float noise3(vec3 p) {  vec3 i = floor(p);  vec3 f = fract(p);  f = f * f * (3.0 - 2.0 * f);
+  float n00 = mix(hash1(i + vec3(0,0,0)), hash1(i + vec3(1,0,0)), f.x);
+  float n01 = mix(hash1(i + vec3(0,1,0)), hash1(i + vec3(1,1,0)), f.x);
+  float n10 = mix(hash1(i + vec3(0,0,1)), hash1(i + vec3(1,0,1)), f.x);
+  float n11 = mix(hash1(i + vec3(0,1,1)), hash1(i + vec3(1,1,1)), f.x);
+  return mix(mix(n00, n01, f.y), mix(n10, n11, f.y), f.z);
+}
+float fbm(vec3 p) {  float v = 0.0; float a = 0.5;
+  for (int i = 0; i < 5; i++) { v += a * noise3(p); p *= 2.0; a *= 0.5; }
+  return v;
+}
+
+/* ── colour helpers (orange) ──────────────── */
+vec3 orangeHot = vec3(1.0, 0.45, 0.1);
+vec3 orangeMid = vec3(1.0, 0.65, 0.2);
+vec3 orangeCool= vec3(0.9, 0.35, 0.08);
+
+/* ── colour helpers (blue) ────────────────── */
+vec3 blueHot   = vec3(0.2, 0.2, 1.0);
+vec3 blueMid   = vec3(0.2, 0.4, 1.0);
+vec3 blueCool  = vec3(0.1, 0.25, 0.8);
+
+/* ── colour helpers (inverted mode) ───────── */
+// The hottest parts become black, cooling down to white at the edges
+vec3 invHot    = vec3(0.0, 0.0, 0.0); 
+vec3 invMid    = vec3(0.4, 0.4, 0.4);
+vec3 invCool   = vec3(1.0, 1.0, 1.0);
+
+/* ── disk colour from temperature + shift ─── */
+vec3 getDiskColor(float temp) {
+  // Original Orange palette mixing
+  vec3 cO = mix(orangeCool, mix(orangeMid, orangeHot, smoothstep(0.4, 1.0, temp)), smoothstep(0.0, 0.6, temp));
+  
+  // Original Blue palette mixing
+  vec3 cB = mix(blueCool, mix(blueMid, blueHot, smoothstep(0.4, 1.0, temp)), smoothstep(0.0, 0.6, temp));
+  
+  // Base normal color (orange vs blue)
+  vec3 normalColor = mix(cO, cB, u_colorShift);
+  
+  // Inverted color palette mixing (Multi-point smoothstep for the negative look)
+  vec3 invertedColor = mix(invCool, mix(invMid, invHot, smoothstep(0.4, 1.0, temp)), smoothstep(0.0, 0.6, temp));
+  
+  // Smoothly blend between normal and inverted palette based on u_inverted
+  return mix(normalColor, invertedColor, u_inverted);
+}
+
+/* ── background stars (always normal) ─── */
+vec3 getStars(vec2 uv, vec3 rd) {  float sf = hash1(floor(rd * 350.0));
+  float stars = smoothstep(0.997, 1.0, sf);
+  float twinkle = sin(u_time * (hash1(floor(rd * 120.0)) * 4.0 + 1.0)) * 0.3 + 0.7;
+  vec3 sc = mix(vec3(0.8,0.85,1.0), vec3(1.0,0.9,0.7), hash1(floor(rd * 220.0)));
+  return stars * twinkle * sc * 0.6;
+}
+
+/* ── volumetric accretion-disk sample along ray */
+vec3 sampleDisk(vec3 ro, vec3 rd) {  vec3 accum = vec3(0.0);  float alphaAccum = 0.0; int steps = 256;
+  for (int s = 0; s < 256; s++) {
+    float t = float(s) * 0.14; vec3 pos = ro + rd * t;
+    float r = length(pos.xz); float y   = abs(pos.y);
+    if (r > DISK_OUTER || r < DISK_INNER) continue;
+    float rad = smoothstep(DISK_INNER, DISK_INNER + 1.2, r) * (1.0 - smoothstep(DISK_OUTER - 2.5, DISK_OUTER, r));
+    float halfT = 0.3 + 0.6 * smoothstep(DISK_INNER, DISK_OUTER, r);
+    float vert = exp(-y * y / (2.0 * halfT * halfT));
+    float temp = 1.0 - smoothstep(DISK_INNER, DISK_OUTER, r);
+    float orbAngle = atan(pos.z, pos.x);
+    vec3 orbVel = normalize(vec3(-sin(orbAngle), 0.0, cos(orbAngle)));
+    vec3 dirNorm = rd;
+    float doppler = dot(dirNorm, orbVel);
+    float beam     = pow(max(doppler * 0.5 + 0.5, 0.01), 2.0);
+    vec3 nPos = pos * vec3(1.5, 4.0, 1.5) + u_time * 0.1;
+    float turb     = fbm(nPos);
+    float spiral = sin(orbAngle * 3.0 - r * 0.8 + u_time * 0.2) * 0.5 + 0.5;
+    spiral = pow(spiral, 3.0);
+    float density  = rad * vert * (0.4 + 0.6 * turb) * (0.7 + 0.3 * spiral) * beam;
+    if (density > 0.01 && alphaAccum < 0.98) {
+      vec3 col = getDiskColor(temp * (0.5 + 0.5 * turb));
+      float a        = density * 0.14 * 0.7;
+      accum += col * a * (1.0 - alphaAccum);
+      alphaAccum += a * (1.0 - alphaAccum);
+    }
+    if (alphaAccum >= 0.98) break;
+  }
+  return accum;
+}
+
+/* ── main ─────────────────────────────────── */
+void main() {
+  vec2 uv = (gl_FragCoord.xy - 0.5 * u_resolution) / u_resolution.y;
+  float camDist   = 14.0;
+  float cAngleX = sin(u_time * 0.03) * 0.15 + 0.4;
+  float cAngleY = cos(u_time * 0.02) * 0.05;
+  vec3 ro = vec3(0.0, camDist * sin(cAngleX), camDist * cos(cAngleX));
+  ro.y += camDist * sin(cAngleY);
+  vec3 fwd = normalize(vec3(0.0) - ro);
+  vec3 right = normalize(cross(fwd, vec3(0.0,1.0,0.0)));
+  vec3 up    = cross(right, fwd);
+  vec3 rd = normalize(fwd * 1.5 + uv.x * right + uv.y * up);
+
+  /* background stars */
+  vec3 color = getStars(uv, rd);
+
+  /* volumetric disk along ray */
+  vec3 diskCol = sampleDisk(ro, rd);
+  color += diskCol;
+
+  /* photon ring */
+  float apparentR = length(uv);
+  float shadowRad   = BH_RADIUS / camDist * 2.8;
+  float angle       = atan(rd.z, rd.x);
+  float pRingWidth  = 0.06;
+  float photonR = PHOTON_SPHERE / camDist;
+  float ring        = exp(-pow((apparentR - photonR) / pRingWidth, 2.0));
+  float angleVar = sin(angle * 6.0 + u_time * 0.3) * 0.15 + 0.85;
+  vec3 pCol         = getDiskColor(0.9) * ring * angleVar * 1.2;
+  color += pCol;
+
+  /* event-horizon shadow */
+  float innerShadow = smoothstep(shadowRad * 0.9, shadowRad * 0.65, apparentR);
+  color *= (1.0 - innerShadow);
+
+   /* horizon glow - perfectly centered cloud-like shifting */
+   float rDiff = apparentR - shadowRad * 0.92;
+   
+   // Purely radial symmetric base glow (no angular dependence = perfectly centered)
+   float baseGlow = exp(-pow(rDiff / 0.045, 2.0));
+   
+   // Noise-based cloud texture: use angle + radial position + time for shifting pattern
+   // But apply it only as a multiplicative mask, not positional offset
+   vec3 glowCoord = vec3(apparentR * 12.0, u_time * 0.15, atan(rd.z, rd.x) * 4.0);
+   float cloudNoise = fbm(glowCoord);
+   
+   // Cloud density mask: bright patches and dark patches that shift over time
+   float cloudMask = 0.5 + 0.5 * (cloudNoise * 2.0 - 1.0);
+   cloudMask = pow(cloudMask, 0.6); // Boost contrast of the mask
+   
+   // Subtle radial breathing (width oscillation, symmetric)
+   float widthBreath = 0.9 + 0.2 * cloudMask;
+   
+   // Centered glow: radial Gaussian modulated by cloud pattern
+   float finalGlow = baseGlow * (0.5 + 0.8 * cloudMask) * widthBreath;
+   vec3 gCol = getDiskColor(0.75 + 0.25 * cloudMask) * finalGlow * 1.1;
+   color += gCol * (1.0 - innerShadow);
+
+  /* lensing of background near shadow */
+  float lensStr     = smoothstep(shadowRad * 2.5, shadowRad * 0.9, apparentR);
+  vec3 lensedStars = getStars(uv + uv * lensStr * 0.1, rd);
+  color = mix(color, lensedStars, lensStr * 0.25);
+
+  /* vignette */
+  float vig         = 1.0 - smoothstep(0.5, 1.8, length(uv));
+  color *= vig;
+  
+
+  /* tone-map + gamma */
+  color = color / (color + vec3(1.0));
+  color = pow(color, vec3(0.4545));
+
+  color = mix(color, vec3(1.0) - color, u_inverted);
+
+  gl_FragColor = vec4(color, 1.0);
+}`;
+
+/* ── compile & link ───────────────────────── */
+function createShader(type, src) {
+  const s = gl.createShader(type);  gl.shaderSource(s, src);  gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) { console.error(gl.getShaderInfoLog(s)); return null; }
+  return s;
+}
+
+const vs = createShader(gl.VERTEX_SHADER, vertSrc);
+const fs = createShader(gl.FRAGMENT_SHADER, fragSrc);
+if (!vs || !fs) throw new Error('Shader compilation failed');
+
+const prog = gl.createProgram();
+gl.attachShader(prog, vs);  gl.attachShader(prog, fs);  gl.linkProgram(prog);
+if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { console.error(gl.getProgramInfoLog(prog)); }
+gl.useProgram(prog);
+
+const buf = gl.createBuffer();  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, -1,1, 1,-1, 1,1]), gl.STATIC_DRAW);
+const aPos = gl.getAttribLocation(prog, 'a_position');
+gl.enableVertexAttribArray(aPos);  gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+const uTime = gl.getUniformLocation(prog, 'u_time');
+const uRes  = gl.getUniformLocation(prog, 'u_resolution');
+const uColorShift = gl.getUniformLocation(prog, 'u_colorShift');
+const uInverted   = gl.getUniformLocation(prog, 'u_inverted');
+const uHover      = gl.getUniformLocation(prog, 'u_hover');
+let hoverState = 0;
+// handle hover over gestating-word
+document.querySelectorAll('.gestating-word').forEach(el => {
+  el.addEventListener('mouseenter', () => { hoverState = 1; });
+  el.addEventListener('mouseleave', () => { hoverState = 0; });
+});
+ 
+/* ── scroll → color shift + inversion ─────── */
+let targetCS  = 0;  let currentCS = 0;
+let targetInv = 0;  let currentInv = 0;
+
+function updateScroll() {
+  const maxS = document.documentElement.scrollHeight - window.innerHeight;
+  targetCS   = Math.min(1, Math.max(0, window.scrollY / maxS));
+  /* Start inverting at 65% of scroll, end at 75% */
+  targetInv   = Math.min(1, Math.max(0, (window.scrollY - maxS * 0.65) / (maxS * 0.1)));
+}
+window.addEventListener('scroll', updateScroll, { passive: true });
+
+/* ── fade-in observer ─────────────────────── */
+document.querySelectorAll('.fade-in').forEach(el => {
+  const obs = new IntersectionObserver(entries => {
+    entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('visible'); });
+  }, { threshold: 0.15 });  obs.observe(el);
+});
+
+/* hide scroll hint */
+const sh = document.getElementById('scrollHint');
+window.addEventListener('scroll', () => {
+  if (window.scrollY > 100) { sh.style.opacity = '0'; sh.style.transition = 'opacity .5s'; }
+  else { sh.style.opacity = ''; }
+}, { passive: true });
+
+/* ── render loop ──────────────────────────── */
+function frame(t) {
+  currentCS  += (targetCS - currentCS)  * 0.03;
+  currentInv += (targetInv - currentInv) * 0.03;
+  gl.uniform1f(uTime, t * 0.001);
+  gl.uniform2f(uRes, canvas.width, canvas.height);
+  gl.uniform1f(uColorShift, currentCS);
+  gl.uniform1f(uInverted, currentInv);
+  gl.drawArrays(gl.TRIANGLES, 0, 6);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
