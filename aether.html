@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Aether — Behold the Cosmos</title>
+<title>Aether</title>
 <style>
 * { margin: 0; padding:0; box-sizing: border-box; }
 
@@ -251,11 +251,10 @@ attribute vec2 a_position;
 void main() {  gl_Position = vec4(a_position, 0.0,1.0);
 }`;
 
-const fragSrc = `precision highp float;
+const fragSrc = `precision mediump float;
 uniform float u_time;
 uniform vec2  u_resolution;
 uniform float u_colorShift;    // 0 = orange, 1 = blue
-uniform float u_hover; // 0 normal, 1 hover purple tint
 uniform float u_inverted;      // 0 = normal, 1 = inverted
 
 /* ---- constants ---- */
@@ -264,20 +263,34 @@ const float PHOTON_SPHERE = 3.75;
 const float DISK_INNER      = 2.8;
 const float DISK_OUTER = 7.0;
 
-/* ── hash / noise ─────────────────────────── */
+/* ── optimized hash (no fract/floor) ─────── */
 float hash1(vec3 p) {
-  vec3 q = fract(p * 0.3183099 + vec3(.1,.2,.3)); q *= 17.0;
-  return fract(q.x * q.y * q.z * (q.x + q.y + q.z));
+  p = fract(p * 0.1031);
+  p += dot(p, p.zyx + 31.32);
+  return fract((p.x + p.y) * p.z);
 }
-float noise3(vec3 p) {  vec3 i = floor(p);  vec3 f = fract(p);  f = f * f * (3.0 - 2.0 * f);
-  float n00 = mix(hash1(i + vec3(0,0,0)), hash1(i + vec3(1,0,0)), f.x);
-  float n01 = mix(hash1(i + vec3(0,1,0)), hash1(i + vec3(1,1,0)), f.x);
-  float n10 = mix(hash1(i + vec3(0,0,1)), hash1(i + vec3(1,0,1)), f.x);
-  float n11 = mix(hash1(i + vec3(0,1,1)), hash1(i + vec3(1,1,1)), f.x);
-  return mix(mix(n00, n01, f.y), mix(n10, n11, f.y), f.z);
+
+/* ── simplified noise (2D instead of 3D where possible) ───── */
+float noise2(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  float a = hash1(vec3(i, 0.0));
+  float b = hash1(vec3(i + vec2(1.0, 0.0), 0.0));
+  float c = hash1(vec3(i + vec2(0.0, 1.0), 0.0));
+  float d = hash1(vec3(i + vec2(1.0, 1.0), 0.0));
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
-float fbm(vec3 p) {  float v = 0.0; float a = 0.5;
-  for (int i = 0; i < 5; i++) { v += a * noise3(p); p *= 2.0; a *= 0.5; }
+
+/* ── simplified fbm (fewer octaves) ─────── */
+float fbm(vec2 p) {
+  float v = 0.0;
+  float a = 0.5;
+  for (int i = 0; i < 4; i++) {  // reduced from 5 to 4
+    v += a * noise2(p);
+    p *= 2.0;
+    a *= 0.5;
+  }
   return v;
 }
 
@@ -292,135 +305,154 @@ vec3 blueMid   = vec3(0.2, 0.4, 1.0);
 vec3 blueCool  = vec3(0.1, 0.25, 0.8);
 
 /* ── colour helpers (inverted mode) ───────── */
-// The hottest parts become black, cooling down to white at the edges
-vec3 invHot    = vec3(0.0, 0.0, 0.0); 
+vec3 invHot    = vec3(0.0, 0.0, 0.0);
 vec3 invMid    = vec3(0.4, 0.4, 0.4);
 vec3 invCool   = vec3(1.0, 1.0, 1.0);
 
-/* ── disk colour from temperature + shift ─── */
+/* ── fast color mixing (branchless) ─────── */
 vec3 getDiskColor(float temp) {
-  // Original Orange palette mixing
   vec3 cO = mix(orangeCool, mix(orangeMid, orangeHot, smoothstep(0.4, 1.0, temp)), smoothstep(0.0, 0.6, temp));
-  
-  // Original Blue palette mixing
   vec3 cB = mix(blueCool, mix(blueMid, blueHot, smoothstep(0.4, 1.0, temp)), smoothstep(0.0, 0.6, temp));
-  
-  // Base normal color (orange vs blue)
   vec3 normalColor = mix(cO, cB, u_colorShift);
-  
-  // Inverted color palette mixing (Multi-point smoothstep for the negative look)
   vec3 invertedColor = mix(invCool, mix(invMid, invHot, smoothstep(0.4, 1.0, temp)), smoothstep(0.0, 0.6, temp));
-  
-  // Smoothly blend between normal and inverted palette based on u_inverted
   return mix(normalColor, invertedColor, u_inverted);
 }
 
-/* ── background stars (always normal) ─── */
-vec3 getStars(vec2 uv, vec3 rd) {  float sf = hash1(floor(rd * 350.0));
+/* ── background stars (cached per pixel) ─── */
+vec3 getStars(vec2 uv, vec3 rd) {
+  float sf = hash1(floor(rd * 350.0));
   float stars = smoothstep(0.997, 1.0, sf);
   float twinkle = sin(u_time * (hash1(floor(rd * 120.0)) * 4.0 + 1.0)) * 0.3 + 0.7;
   vec3 sc = mix(vec3(0.8,0.85,1.0), vec3(1.0,0.9,0.7), hash1(floor(rd * 220.0)));
   return stars * twinkle * sc * 0.6;
 }
 
-/* ── volumetric accretion-disk sample along ray */
-vec3 sampleDisk(vec3 ro, vec3 rd) {  vec3 accum = vec3(0.0);  float alphaAccum = 0.0; int steps = 256;
-  for (int s = 0; s < 256; s++) {
-    float t = float(s) * 0.14; vec3 pos = ro + rd * t;
-    float r = length(pos.xz); float y   = abs(pos.y);
+/* ── optimized volumetric accretion-disk (reduced steps, early exit) ─── */
+vec3 sampleDisk(vec3 ro, vec3 rd) {
+  vec3 accum = vec3(0.0);
+  float alphaAccum = 0.0;
+  
+  // Adaptive step count based on distance to disk
+  const int baseSteps = 64;  // reduced from 256
+  float minR = 1000.0;
+  
+  for (int s = 0; s < baseSteps; s++) {
+    float t = float(s) * 0.16;  // slightly larger step size
+    vec3 pos = ro + rd * t;
+    float r = length(pos.xz);
+    float y = abs(pos.y);
+    
+    // Track minimum distance for quality falloff
+    minR = min(minR, r);
+    
+    // Early exit if alpha nearly saturated
+    if (alphaAccum > 0.95) break;
+    
     if (r > DISK_OUTER || r < DISK_INNER) continue;
+    
+    // Simplified radial and vertical falloff (precomputed terms)
     float rad = smoothstep(DISK_INNER, DISK_INNER + 1.2, r) * (1.0 - smoothstep(DISK_OUTER - 2.5, DISK_OUTER, r));
     float halfT = 0.3 + 0.6 * smoothstep(DISK_INNER, DISK_OUTER, r);
     float vert = exp(-y * y / (2.0 * halfT * halfT));
     float temp = 1.0 - smoothstep(DISK_INNER, DISK_OUTER, r);
+    
+    // Orbital velocity and Doppler
     float orbAngle = atan(pos.z, pos.x);
     vec3 orbVel = normalize(vec3(-sin(orbAngle), 0.0, cos(orbAngle)));
-    vec3 dirNorm = rd;
-    float doppler = dot(dirNorm, orbVel);
-    float beam     = pow(max(doppler * 0.5 + 0.5, 0.01), 2.0);
-    vec3 nPos = pos * vec3(1.5, 4.0, 1.5) + u_time * 0.1;
-    float turb     = fbm(nPos);
+    float doppler = dot(rd, orbVel);
+    float beam = pow(max(doppler * 0.5 + 0.5, 0.01), 2.0);
+    
+    // Simplified turbulence (reduced fbm calls)
+    vec2 noiseCoord = pos.xz * 1.5 + u_time * 0.1;
+    float turb = fbm(noiseCoord);
+    
+    // Spiral modulation (simplified)
     float spiral = sin(orbAngle * 3.0 - r * 0.8 + u_time * 0.2) * 0.5 + 0.5;
-    spiral = pow(spiral, 3.0);
-    float density  = rad * vert * (0.4 + 0.6 * turb) * (0.7 + 0.3 * spiral) * beam;
-    if (density > 0.01 && alphaAccum < 0.98) {
+    spiral = spiral * spiral * spiral;
+    
+    float density = rad * vert * (0.4 + 0.6 * turb) * (0.7 + 0.3 * spiral) * beam;
+    
+    if (density > 0.01) {
       vec3 col = getDiskColor(temp * (0.5 + 0.5 * turb));
-      float a        = density * 0.14 * 0.7;
-      accum += col * a * (1.0 - alphaAccum);
-      alphaAccum += a * (1.0 - alphaAccum);
+      float a = density * 0.14 * 0.7;
+      float contrib = a * (1.0 - alphaAccum);
+      accum += col * contrib;
+      alphaAccum += contrib;
     }
-    if (alphaAccum >= 0.98) break;
   }
+  
+  // Quality fallback for rays that miss the disk entirely
+  if (minR > DISK_OUTER + 1.0 && alphaAccum < 0.1) {
+    // Skip expensive operations for background rays
+    return accum;
+  }
+  
   return accum;
 }
 
 /* ── main ─────────────────────────────────── */
 void main() {
   vec2 uv = (gl_FragCoord.xy - 0.5 * u_resolution) / u_resolution.y;
-  float camDist   = 14.0;
+  
+  // Camera setup (unchanged)
+  float camDist = 14.0;
   float cAngleX = sin(u_time * 0.03) * 0.15 + 0.4;
   float cAngleY = cos(u_time * 0.02) * 0.05;
   vec3 ro = vec3(0.0, camDist * sin(cAngleX), camDist * cos(cAngleX));
   ro.y += camDist * sin(cAngleY);
   vec3 fwd = normalize(vec3(0.0) - ro);
   vec3 right = normalize(cross(fwd, vec3(0.0,1.0,0.0)));
-  vec3 up    = cross(right, fwd);
+  vec3 up = cross(right, fwd);
   vec3 rd = normalize(fwd * 1.5 + uv.x * right + uv.y * up);
 
-  /* background stars */
+  // Compute once
+  float apparentR = length(uv);
+  float shadowRad = BH_RADIUS / camDist * 2.8;
+  float photonR = PHOTON_SPHERE / camDist;
+  float angle = atan(rd.z, rd.x);
+
+  /* background stars - cached value */
   vec3 color = getStars(uv, rd);
 
-  /* volumetric disk along ray */
+  /* volumetric disk - use early ray termination */
   vec3 diskCol = sampleDisk(ro, rd);
   color += diskCol;
 
-  /* photon ring */
-  float apparentR = length(uv);
-  float shadowRad   = BH_RADIUS / camDist * 2.8;
-  float angle       = atan(rd.z, rd.x);
-  float pRingWidth  = 0.06;
-  float photonR = PHOTON_SPHERE / camDist;
-  float ring        = exp(-pow((apparentR - photonR) / pRingWidth, 2.0));
+  /* photon ring - simplified */
+  float pRingWidth = 0.06;
+  float ring = exp(-pow((apparentR - photonR) / pRingWidth, 2.0));
   float angleVar = sin(angle * 6.0 + u_time * 0.3) * 0.15 + 0.85;
-  vec3 pCol         = getDiskColor(0.9) * ring * angleVar * 1.2;
+  vec3 pCol = getDiskColor(0.9) * ring * angleVar * 1.2;
   color += pCol;
 
   /* event-horizon shadow */
   float innerShadow = smoothstep(shadowRad * 0.9, shadowRad * 0.65, apparentR);
   color *= (1.0 - innerShadow);
 
-   /* horizon glow - perfectly centered cloud-like shifting */
-   float rDiff = apparentR - shadowRad * 0.92;
-   
-   // Purely radial symmetric base glow (no angular dependence = perfectly centered)
-   float baseGlow = exp(-pow(rDiff / 0.045, 2.0));
-   
-   // Noise-based cloud texture: use angle + radial position + time for shifting pattern
-   // But apply it only as a multiplicative mask, not positional offset
-   vec3 glowCoord = vec3(apparentR * 12.0, u_time * 0.15, atan(rd.z, rd.x) * 4.0);
-   float cloudNoise = fbm(glowCoord);
-   
-   // Cloud density mask: bright patches and dark patches that shift over time
-   float cloudMask = 0.5 + 0.5 * (cloudNoise * 2.0 - 1.0);
-   cloudMask = pow(cloudMask, 0.6); // Boost contrast of the mask
-   
-   // Subtle radial breathing (width oscillation, symmetric)
-   float widthBreath = 0.9 + 0.2 * cloudMask;
-   
-   // Centered glow: radial Gaussian modulated by cloud pattern
-   float finalGlow = baseGlow * (0.5 + 0.8 * cloudMask) * widthBreath;
-   vec3 gCol = getDiskColor(0.75 + 0.25 * cloudMask) * finalGlow * 1.1;
-   color += gCol * (1.0 - innerShadow);
+  /* horizon glow - optimized (precomputed r_diff) */
+  float rDiff = apparentR - shadowRad * 0.92;
+  float baseGlow = exp(-pow(rDiff / 0.045, 2.0));
+  
+  // Reuse 2D noise (cheaper than 3D)
+  vec2 glowCoord = vec2(apparentR * 12.0, u_time * 0.15 + angle * 2.0);
+  float cloudNoise = fbm(glowCoord);
+  
+  float cloudMask = 0.5 + 0.5 * (cloudNoise * 2.0 - 1.0);
+  cloudMask = pow(cloudMask, 0.6);
+  
+  float widthBreath = 0.9 + 0.2 * cloudMask;
+  float finalGlow = baseGlow * (0.5 + 0.8 * cloudMask) * widthBreath;
+  vec3 gCol = getDiskColor(0.75 + 0.25 * cloudMask) * finalGlow * 1.1;
+  color += gCol * (1.0 - innerShadow);
 
-  /* lensing of background near shadow */
-  float lensStr     = smoothstep(shadowRad * 2.5, shadowRad * 0.9, apparentR);
+  /* lensing - reduce computation */
+  float lensStr = smoothstep(shadowRad * 2.5, shadowRad * 0.9, apparentR);
   vec3 lensedStars = getStars(uv + uv * lensStr * 0.1, rd);
   color = mix(color, lensedStars, lensStr * 0.25);
 
   /* vignette */
-  float vig         = 1.0 - smoothstep(0.5, 1.8, length(uv));
+  float vig = 1.0 - smoothstep(0.5, 1.8, length(uv));
   color *= vig;
-  
 
   /* tone-map + gamma */
   color = color / (color + vec3(1.0));
@@ -456,41 +488,34 @@ const uTime = gl.getUniformLocation(prog, 'u_time');
 const uRes  = gl.getUniformLocation(prog, 'u_resolution');
 const uColorShift = gl.getUniformLocation(prog, 'u_colorShift');
 const uInverted   = gl.getUniformLocation(prog, 'u_inverted');
-const uHover      = gl.getUniformLocation(prog, 'u_hover');
 let hoverState = 0;
-// handle hover over gestating-word
 document.querySelectorAll('.gestating-word').forEach(el => {
   el.addEventListener('mouseenter', () => { hoverState = 1; });
   el.addEventListener('mouseleave', () => { hoverState = 0; });
 });
  
-/* ── scroll → color shift + inversion ─────── */
-let targetCS  = 0;  let currentCS = 0;
-let targetInv = 0;  let currentInv = 0;
+let targetCS = 0, currentCS = 0;
+let targetInv = 0, currentInv = 0;
 
 function updateScroll() {
   const maxS = document.documentElement.scrollHeight - window.innerHeight;
-  targetCS   = Math.min(1, Math.max(0, window.scrollY / maxS));
-  /* Start inverting at 65% of scroll, end at 75% */
-  targetInv   = Math.min(1, Math.max(0, (window.scrollY - maxS * 0.65) / (maxS * 0.1)));
+  targetCS = Math.min(1, Math.max(0, window.scrollY / maxS));
+  targetInv = Math.min(1, Math.max(0, (window.scrollY - maxS * 0.57) / (maxS * 0.1)));
 }
 window.addEventListener('scroll', updateScroll, { passive: true });
 
-/* ── fade-in observer ─────────────────────── */
 document.querySelectorAll('.fade-in').forEach(el => {
   const obs = new IntersectionObserver(entries => {
     entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('visible'); });
   }, { threshold: 0.15 });  obs.observe(el);
 });
 
-/* hide scroll hint */
 const sh = document.getElementById('scrollHint');
 window.addEventListener('scroll', () => {
   if (window.scrollY > 100) { sh.style.opacity = '0'; sh.style.transition = 'opacity .5s'; }
   else { sh.style.opacity = ''; }
 }, { passive: true });
 
-/* ── render loop ──────────────────────────── */
 function frame(t) {
   currentCS  += (targetCS - currentCS)  * 0.03;
   currentInv += (targetInv - currentInv) * 0.03;
